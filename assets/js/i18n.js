@@ -4,9 +4,11 @@
   const messages = {
   "en": {
     "title": "FoodFace — Portrait Collage Studio",
-    "task": "Play with food",
+    "taskInstructions": "Collage instructions",
     "taskGoal": "Create a food-face collage through visual association. Use and combine the supplied foods freely to stand in for facial features and capture what is distinctive about the person.",
     "taskRules": "Choose a portrait and combine any of the 16 food items. Reuse them freely, and move, rotate, flip or resize them proportionally.",
+    "researchLink": "How do humans and AI tackle the same collage? See what we found!",
+    "researchUrl": "https://voynix.org/notes/faces-in-food/",
     "original": "Original",
     "collage": "Collage",
     "library": "Food library",
@@ -67,15 +69,15 @@
     "food.carrot": "Carrot",
     "food.walnut": "Walnut",
     "food.ginger": "Ginger",
-    "food.strawberry": "Strawberry",
-    "collectionNotice": "Data collection has ended. This website is now for entertainment only.",
-    "resetNotice": "Refreshing clears your collages. Nothing is saved automatically."
+    "food.strawberry": "Strawberry"
   },
   "zh": {
     "title": "FoodFace — 食物肖像拼贴工作台",
-    "task": "食物拼贴体验",
-    "taskGoal": "通过视觉联想完成食物人脸拼贴。自由使用和组合提供的食物来替代面部特征，并表现人物的独特之处。",
-    "taskRules": "任选一幅肖像，自由组合提供的 16 种食物。同一种食物可重复使用，你可以移动、旋转、翻转和等比例缩放食物。",
+    "taskInstructions": "拼贴说明",
+    "taskGoal": "发挥视觉联想，用食物拼出一张脸。自由搭配食材来替代五官，抓住人物最有辨识度的特征。",
+    "taskRules": "选一幅肖像，从 16 种食材中自由搭配。每种食材都可以重复使用，也可以移动、旋转、翻转或等比例缩放。",
+    "researchLink": "同一张脸，人类和 AI 会怎么拼？看看我们的发现！",
+    "researchUrl": "https://voynix.org/notes/faces-in-food/zh/",
     "original": "原图",
     "collage": "拼贴",
     "library": "食物素材",
@@ -115,6 +117,9 @@
     "duplicateTitle": "复制食物（Cmd/Ctrl+D）",
     "deleteTitle": "删除（Delete/Backspace）",
     "selectFood": "选择画布中的食物",
+    "portrait.ada": "阿达·洛夫莱斯",
+    "portrait.newman": "约翰·冯·诺伊曼",
+    "portrait.turing": "艾伦·图灵",
     "portrait.zhu": "朱元璋",
     "portrait.euro": "鲁道夫二世",
     "artist.euro": "汉斯·冯·亚琛",
@@ -133,9 +138,7 @@
     "food.carrot": "胡萝卜",
     "food.walnut": "核桃",
     "food.ginger": "生姜",
-    "food.strawberry": "草莓",
-    "collectionNotice": "目前数据收集阶段已经停止，该网站仅供娱乐体验。",
-    "resetNotice": "刷新页面会清空拼贴内容，作品不会自动保存。"
+    "food.strawberry": "草莓"
   }
 };
   const i18n = {
@@ -153,7 +156,7 @@
       document.querySelectorAll("[data-i18n]").forEach((el) => {
         el.textContent = this.t(el.dataset.i18n);
       });
-      for (const attribute of ["title", "aria-label"]) {
+      for (const attribute of ["title", "aria-label", "href"]) {
         document.querySelectorAll(`[data-i18n-${attribute}]`).forEach((el) => {
           el.setAttribute(
             attribute,

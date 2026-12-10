@@ -32,6 +32,7 @@ button:disabled {
   cursor: default;
   opacity: 0.35;
 }
+a:focus-visible,
 button:focus-visible,
 input:focus-visible,
 canvas:focus-visible {
@@ -49,8 +50,11 @@ img {
 [hidden] {
   display: none !important;
 }
+.site-header,
+main {
+  max-width: 1490px;
+}
 .site-header {
-  max-width: 1370px;
   margin: 0 auto;
   height: 84px;
   padding: 0 32px;
@@ -105,7 +109,6 @@ img {
   background: #ebeee3;
 }
 main {
-  max-width: 1490px;
   margin: auto;
   padding: 23px 32px;
 }
@@ -607,17 +610,25 @@ fieldset:disabled {
   margin-bottom: 24px;
   line-height: 1.5;
 }
-.task-instructions h2 {
-  font-size: 18px;
-  font-weight: 600;
+.intro-copy {
+  margin: 0 0 12px;
+  font-size: 1.0625rem;
 }
-.task-instructions p {
+.research-cta {
+  margin: 16px 0 20px;
+  font-size: 1rem;
+  font-weight: 700;
+}
+.research-cta a {
+  color: #b42667;
+  text-underline-offset: 0.2em;
+}
+.research-cta a:hover {
+  color: #921951;
+}
+.task-instructions .portrait-selection-label {
   margin: 8px 0;
   font-size: 13px;
-}
-.collection-notice {
-  color: var(--green);
-  font-weight: 600;
 }
 #portraitName {
   font-size: 11px;
