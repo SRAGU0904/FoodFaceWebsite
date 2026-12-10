@@ -1,0 +1,5 @@
+{
+  "tool": "built-in image_gen",
+  "prompt": "Use case: precise-object-edit. Reference and edit target: the supplied colorized vintage photographic portrait. Make a clean backdrop layer for a portrait collage. Remove the entire head including hair, both ears, face, and exposed neck skin, extending the gray photographic studio background seamlessly through all the removed area. Continue its same muted gray-green tone, faint grain, natural shading, and lighting. No silhouette, no ear outline, no hair, no skin, no new objects. Preserve the original shoulders, suit, shirt collar, tie, outer gray background, framing and 595:842 aspect ratio. Original hair will be separately composited in the game, so the background layer itself should have absolutely no hair or head.",
+  "rendering": "The feathered backdrop extends beyond both ears and stops at the original body boundary. Original hair is drawn above food."
+}

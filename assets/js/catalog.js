@@ -83,13 +83,31 @@ window.FOODFACE_CATALOG = {
     },
   ],
   portraits: {
+    ada: {
+      name: "Ada Lovelace", original: "Ada.png", w: 595, h: 842,
+      center: [0.42, 0.46],
+      fillSample: [0.23, 0.38, 0.32, 0.25],
+      faceBounds: [80, 145, 340, 535],
+    },
+    newman: {
+      name: "John von Neumann", original: "Newman.png", w: 595, h: 842,
+      center: [0.53, 0.46],
+      cleanPlate: "newman-background-v2.png",
+    },
+    turing: {
+      name: "Alan Turing", original: "Turing.png", w: 595, h: 842,
+      center: [0.52, 0.46],
+      cleanPlate: "turing-background-v2.png",
+    },
     zhu: {
+      hidden: true,
       name: "Zhu Yuanzhang",
       w: 1450,
       h: 1524,
       center: [0.51, 0.425],
     },
     euro: {
+      hidden: true,
       name: "Rudolf II",
       artist: "Hans von Aachen",
       w: 1312,

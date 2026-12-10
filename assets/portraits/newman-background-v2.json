@@ -1,0 +1,5 @@
+{
+  "tool": "built-in image_gen",
+  "prompt": "Use case: precise-object-edit. Edit target: supplied portrait. Create a seamless background clean plate by removing the ENTIRE HEAD, all hair, both ears, face, and exposed neck. Replace with the original green chalkboard backdrop, continuing its natural texture and the darker shadow on the left. There must be NO head or ear silhouette, NO ear-shaped patches, NO skin, NO hair. Keep the suit, shirt, tie, shoulders, collar edges and all exterior background at their exact original positions and colors. Preserve 595:842 composition. No new chalk writing in the cleared region. This is a background layer; the exact original hair will be composited separately by code. The background through where ears were must merge naturally into its surroundings.",
+  "rendering": "Feathered backdrop removal extends beyond the ear silhouettes. The body boundary clips the patch. Original hair is restored above food. Source upload is unchanged."
+}

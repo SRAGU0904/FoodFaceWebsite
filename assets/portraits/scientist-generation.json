@@ -1,0 +1,14 @@
+{
+  "tool": "built-in image_gen",
+  "method": "Generated fill sources are never used as replacement portraits. Only backdrop samples inside original-coordinate face masks are rendered; foreground hair/headwear uses original pixels.",
+  "prompts": {
+    "ada": "Use case: precise-object-edit. Edit target: supplied portrait. Create a background-inpainting source for a portrait collage game. Remove only all facial skin and facial features, ears, and exposed neck skin; fill that entire empty region with a seamless continuation of the surrounding background. Preserve the hair, head accessories, clothing, body and outer background in exactly the same positions, dimensions, colors and texture. No blank white face, no mannequin, no new face, no skin, no transparency. Preserve original composition and 595:842 aspect ratio. For this watercolor portrait, fill the removed face with the muted warm gray-brown paper/watercolor background texture. Keep hair curls, headband, flowers and dark feathers unchanged. The filled area must reach beneath the hairline and the neck down to the clothing, without leftover eyes, nose, mouth or chin.",
+    "newman": "Use case: precise-object-edit. Edit target: supplied color portrait, a man before a green chalkboard. Make a background-inpainting source for a collage game: completely remove facial skin, forehead, ears, facial features, and exposed neck down to shirt collar. Continue the dark muted green chalkboard background seamlessly through this removed area. No new chalk equations or symbols in the cleared area, just matching subtle chalkboard texture and lighting. Keep all hair in its exact original silhouette and position; keep suit, tie, white shirt, outer background and existing equations unchanged. No face silhouette made of skin, no eyes, no nose, no mouth, no chin. Same 595:842 framing and composition. Opaque image.",
+    "turing": "Use case: precise-object-edit. Edit target: supplied vintage colorized photographic portrait. Create a face-removal background source for an interactive collage. Completely remove all face skin, forehead, ears, eyes, eyebrows, nose, lips, chin and exposed neck skin down to the shirt collar; fill this area with a seamless extension of the plain muted gray studio backdrop, without facial contours or shadows. Preserve the dark swept hair silhouette, hair strands, jacket, tie, shirt, outer background and their exact original placement. Same portrait aspect 595:842, no crop, no reframing. No new objects, no face, no blank skin-colored oval, opaque background."
+  },
+  "source_sha256": {
+    "Ada.png": "2028576c151c0ba6721f2c9c45dd0c4fdec7c6b04377e378b9e71ac2ca9681cd",
+    "Newman.png": "10437c54db9c6f3f763f4d7c737e29c716efcca9470cec5fca59faab3ab7939e",
+    "Turing.png": "72743bda006607c2bfd4b60e7ae64044b0dc4b6c11cb516c95950b9377d592f4"
+  }
+}

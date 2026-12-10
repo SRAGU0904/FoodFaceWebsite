@@ -12,11 +12,10 @@
   const foodById = Object.fromEntries(foods.map((f) => [f.id, f]));
   const renderer = window.FOODFACE_RENDERER,
     assets = renderer.assets,
-    states = {
-      zhu: { items: [], undo: [], redo: [] },
-      euro: { items: [], undo: [], redo: [] },
-    };
-  let active = "zhu",
+    states = Object.fromEntries(
+      Object.keys(portraits).map((id) => [id, { items: [], undo: [], redo: [] }]),
+    );
+  let active = Object.keys(portraits).find((id) => !portraits[id].hidden),
     selected = null,
     ready = false,
     gesture = null,
@@ -199,7 +198,7 @@
     commit();
   }
   function selectPortrait(id) {
-    if (!portraits[id]) return;
+    if (!portraits[id] || portraits[id].hidden) return;
     active = id;
     selected = null;
     gesture = null;
@@ -207,7 +206,7 @@
     canvas.width = p.w;
     canvas.height = p.h;
     document.documentElement.style.setProperty("--ratio", `${p.w}/${p.h}`);
-    $("original").src = `assets/portraits/${id}-original.png`;
+    $("original").src = `assets/portraits/${p.original || id + "-original.png"}`;
     $("original").alt = t("originalAlt", { name: portraitName(active) });
     $("portraitName").textContent =
       portraitName(active) + (p.artist ? ` · ${t("artist." + active)}` : "");

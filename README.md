@@ -4,7 +4,7 @@ A standalone bilingual food portrait collage playground. Data collection has end
 
 ## Play
 
-Choose either portrait, add foods, then move, rotate, flip, resize proportionally, duplicate, delete, or change their layer order. Undo, redo, and clear remain available. Switch between English and Chinese without resetting your collages. Each portrait keeps its own collage until the page is refreshed or closed.
+Choose a portrait, add foods, then move, rotate, flip, resize proportionally, duplicate, delete, or change their layer order. Undo, redo, and clear remain available. Switch between English and Chinese without resetting your collages. Each portrait keeps its own collage until the page is refreshed or closed.
 
 There is no personal-information form, research consent form, submission, result JSON, analytics, or application upload endpoint. The app keeps collage state only in page memory. Refreshing clears it. Hosting providers may separately maintain their own access logs.
 
@@ -35,6 +35,14 @@ This folder is independent of the research repository and has no Git history or 
 - `assets/css/styles.css`: desktop and mobile layout.
 - `assets/js/`: editor, translations, catalog, clipping paths, and renderer.
 - `assets/foods/`: the 16 food cutouts used by the page.
-- `assets/portraits/`: two originals and the two active face fills.
+- `assets/portraits/`: five originals and their face-fill sources.
 
 The portraits are Zhu Yuanzhang and Rudolf II. The Rudolf II portrait is by Hans von Aachen, circa 1606–1608, in the Kunsthistorisches Museum, Vienna ([artwork reference](https://www.wga.hu/html_m/a/aachen/rudolf2.html)).
+
+## Scientist portraits
+
+The uploaded `Ada.png`, `Newman.png`, and `Turing.png` are preserved verbatim. Each new portrait uses source-coordinate clipping paths and an opaque background fill. Only clean backdrop texture is sampled from the generated fill: original hair, head accessories, clothing, and outer background retain their original pixels. Rendering order is base portrait with its face removed, food items, then original hair and headwear. Clothing and collars stay below food.
+
+Face-fill sources were produced with the built-in image generation tool. Prompts and source hashes are recorded in `assets/portraits/scientist-generation.json`.
+
+The public portrait picker currently shows Ada Lovelace, John von Neumann, and Alan Turing. Zhu Yuanzhang and Rudolf II are temporarily hidden, with their assets retained. Von Neumann uses a feathered backdrop patch extending beyond both ears, clipped at the original body boundary. Original hair is restored above food.
