@@ -45,4 +45,4 @@ The uploaded `Ada.png`, `Newman.png`, and `Turing.png` are preserved verbatim. E
 
 Face-fill sources were produced with the built-in image generation tool. Prompts and source hashes are recorded in `assets/portraits/scientist-generation.json`.
 
-The public portrait picker currently shows Ada Lovelace, John von Neumann, and Alan Turing. Zhu Yuanzhang and Rudolf II are temporarily hidden, with their assets retained. Von Neumann uses a feathered backdrop patch extending beyond both ears, clipped at the original body boundary. Original hair is restored above food.
+The portrait picker shows Ada Lovelace, John von Neumann, Alan Turing, Zhu Yuanzhang, and Rudolf II, in that order. Von Neumann uses a feathered backdrop patch extending beyond both ears, clipped at the original body boundary. Original hair is restored above food.

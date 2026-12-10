@@ -100,14 +100,12 @@ window.FOODFACE_CATALOG = {
       cleanPlate: "turing-background-v2.png",
     },
     zhu: {
-      hidden: true,
       name: "Zhu Yuanzhang",
       w: 1450,
       h: 1524,
       center: [0.51, 0.425],
     },
     euro: {
-      hidden: true,
       name: "Rudolf II",
       artist: "Hans von Aachen",
       w: 1312,
