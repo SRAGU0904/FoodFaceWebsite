@@ -107,9 +107,9 @@
       ctx.save();
       ctx.translate(item.x * canvas.width, item.y * canvas.height);
       ctx.rotate((item.angle * Math.PI) / 180);
-      ctx.strokeStyle = "#f9fff0";
+      ctx.strokeStyle = "#fcfbf8";
       ctx.lineWidth = 1.3 * u;
-      ctx.shadowColor = "#24391a90";
+      ctx.shadowColor = "#463a3590";
       ctx.shadowBlur = 3 * u;
       ctx.setLineDash([4 * u, 3 * u]);
       ctx.strokeRect(-w / 2, -h / 2, w, h);
@@ -118,8 +118,8 @@
       ctx.moveTo(0, -h / 2);
       ctx.lineTo(0, -h / 2 - 24 * u);
       ctx.stroke();
-      ctx.fillStyle = "#f8fff2";
-      ctx.strokeStyle = "#48633c";
+      ctx.fillStyle = "#fcf7f4";
+      ctx.strokeStyle = "#ad8b7b";
       ctx.lineWidth = 1.5 * u;
       ctx.beginPath();
       ctx.arc(0, -h / 2 - 24 * u, 6 * u, 0, 2 * Math.PI);
