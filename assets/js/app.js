@@ -21,7 +21,6 @@
   let active = Object.keys(portraits).find((id) => !portraits[id].hidden),
     selected = null,
     ready = false,
-    portraitRequest = 0,
     nextFrame,
     gesture = null,
     libraryDrag = null,
@@ -167,7 +166,7 @@
     $("clear").disabled = !editable() || !state().items.length;
     document
       .querySelectorAll(".food-card")
-      .forEach((b) => (b.disabled = !editable()));
+      .forEach((b) => (b.disabled = !editable() || !assets.has(b.dataset.food)));
     updateSelectionHandles(i);
     if (i) {
       const index = state().items.indexOf(i);
@@ -193,17 +192,8 @@
       list.append(b);
     });
   }
-  async function addFood(id, point) {
-    if (!editable()) return;
-    const request = portraitRequest;
-    try {
-      await renderer.loadFood(id);
-    } catch (error) {
-      if (portraitRequest === request) toast(t("loadError"));
-      console.error(error);
-      return;
-    }
-    if (portraitRequest !== request) return;
+  function addFood(id, point) {
+    if (!editable() || !assets.has(id)) return;
     const f = foodById[id];
     checkpoint();
     const [x, y] = point || portraits[active].center;
@@ -221,14 +211,9 @@
     selected = item.uid;
     commit();
   }
-  async function selectPortrait(id) {
-    if (!portraits[id] || portraits[id].hidden) return;
-    const request = ++portraitRequest;
-    ready = false;
-    const loading = $("loading");
-    loading.dataset.i18n = "loading";
-    loading.textContent = t("loading");
-    loading.hidden = false;
+  function selectPortrait(id) {
+    const original = renderer.getOriginal(id);
+    if (!original) return;
     if (libraryDrag)
       endLibraryDrag({ pointerId: libraryDrag.pointer, type: "pointercancel" });
     active = id;
@@ -238,7 +223,7 @@
     canvas.width = p.w;
     canvas.height = p.h;
     document.documentElement.style.setProperty("--ratio", `${p.w}/${p.h}`);
-    $("original").src = renderer.originalUrl(id);
+    $("original").src = original.src;
     $("original").alt = t("originalAlt", { name: portraitName(active) });
     $("portraitName").textContent =
       portraitName(active) + (p.artist ? ` · ${t("artist." + active)}` : "");
@@ -247,18 +232,7 @@
       b.setAttribute("aria-pressed", String(b.dataset.portrait === id));
     });
     commit();
-    try {
-      await renderer.loadPortrait(id);
-      if (portraitRequest !== request) return;
-      ready = true;
-      loading.hidden = true;
-      commit();
-    } catch (error) {
-      if (portraitRequest !== request) return;
-      loading.dataset.i18n = "loadError";
-      loading.textContent = t("loadError");
-      console.error(error);
-    }
+
   }
 
   // Canvas gestures
@@ -301,7 +275,7 @@
         a.box.y + a.box.h - 1,
         Math.floor(a.box.y + ((item.flipY ? -q.y : q.y) / h + 0.5) * a.box.h),
       );
-    return a.alpha[sy * a.box.w + sx] > 35;
+    return a.alpha[sy * a.sourceWidth + sx] > 35;
   }
   canvas.addEventListener("pointerdown", (e) => {
     if (!editable() || e.button !== 0) return;
@@ -428,6 +402,10 @@
       b.setAttribute("aria-label", t("addFood", { name: foodName(f.id) }));
       b.disabled = true;
       const im = document.createElement("img");
+      im.addEventListener("error", () => {
+        const original = assets.get(f.id)?.image.src;
+        if (original && im.src !== original) im.src = original;
+      });
       im.src = renderer.foodThumbnailUrl(f.id);
       im.alt = "";
       im.draggable = false;
@@ -471,7 +449,7 @@
         libraryDrag.dragging = true;
         const ghost = $("dragGhost");
         const im = document.createElement("img");
-        im.src = renderer.foodThumbnailUrl(libraryDrag.id);
+        im.src = assets.get(libraryDrag.id).image.src;
         im.alt = "";
         ghost.replaceChildren(im);
         ghost.hidden = false;
@@ -692,7 +670,33 @@
   new ResizeObserver(() => {
     if (ready) scheduleDraw();
   }).observe($("canvasFrame"));
-  i18n.apply("en");
-  buildLibrary();
-  selectPortrait(active);
+  async function init() {
+    i18n.apply("en");
+    buildLibrary();
+    await renderer.ready;
+    for (const button of document.querySelectorAll(".food-card")) {
+      const thumbnail = button.querySelector("img");
+      if (thumbnail.complete && !thumbnail.naturalWidth) {
+        const asset = assets.get(button.dataset.food);
+        if (asset) thumbnail.src = asset.image.src;
+      }
+    }
+    for (const button of document.querySelectorAll("[data-portrait]")) {
+      const original = renderer.getOriginal(button.dataset.portrait);
+      button.disabled = !original;
+      const thumbnail = button.querySelector("img");
+      if (original && thumbnail.complete && !thumbnail.naturalWidth) thumbnail.src = original.src;
+    }
+    const firstPortrait = Object.keys(portraits).find((id) => renderer.getOriginal(id));
+    const loading = $("loading");
+    if (!firstPortrait) {
+      loading.dataset.i18n = "loadError";
+      loading.textContent = t("loadError");
+      return;
+    }
+    ready = true;
+    loading.hidden = true;
+    selectPortrait(firstPortrait);
+  }
+  init();
 })();

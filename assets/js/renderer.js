@@ -1,11 +1,10 @@
 "use strict";
 // Canvas renderer for the bundled portraits and food cutouts.
 (() => {
-  const { portraits } = window.FOODFACE_CATALOG;
+  const { foods, portraits } = window.FOODFACE_CATALOG;
   const maskPaths = window.FOODFACE_PATHS;
   const assets = new Map();
   const portraitLayers = new Map();
-  const pending = new Map();
 
   const originalUrl = (id) => `assets/web/portraits/${id}-original.webp`;
   const foodThumbnailUrl = (id) => `assets/web/food-thumbnails/${id}.webp`;
@@ -19,18 +18,9 @@
     });
   }
 
-  function loadOnce(cache, id, prepare) {
-    if (cache.has(id)) return Promise.resolve(cache.get(id));
-    if (!pending.has(id)) {
-      const task = prepare()
-        .then((value) => {
-          cache.set(id, value);
-          return value;
-        })
-        .finally(() => pending.delete(id));
-      pending.set(id, task);
-    }
-    return pending.get(id);
+  function loadWithFallback(url, fallback) {
+    return loadImage(url)
+      .catch(() => loadImage(fallback));
   }
 
   function createCanvas(width, height, options) {
@@ -40,19 +30,34 @@
     return canvas.getContext("2d", options);
   }
 
-  function loadFood(id) {
-    return loadOnce(assets, id, async () => {
-      const image = await loadImage(`assets/web/foods/${id}.webp`);
-      const w = image.naturalWidth;
-      const h = image.naturalHeight;
-      // The web asset is already cropped. Keep only its alpha channel for hit tests.
-      const context = createCanvas(w, h, { willReadFrequently: true });
-      context.drawImage(image, 0, 0);
-      const rgba = context.getImageData(0, 0, w, h).data;
-      const alpha = new Uint8Array(w * h);
-      for (let i = 0; i < alpha.length; i++) alpha[i] = rgba[i * 4 + 3];
-      return { image, box: { x: 0, y: 0, w, h }, alpha };
-    });
+  async function loadFood(id) {
+    const image = await loadWithFallback(`assets/web/foods/${id}.webp`, `assets/foods/${id}.png`);
+    const w = image.naturalWidth;
+    const h = image.naturalHeight;
+    // The web asset is already cropped. Keep only its alpha channel for hit tests.
+    const context = createCanvas(w, h, { willReadFrequently: true });
+    context.drawImage(image, 0, 0);
+    const rgba = context.getImageData(0, 0, w, h).data;
+    const alpha = new Uint8Array(w * h);
+    for (let i = 0; i < alpha.length; i++) alpha[i] = rgba[i * 4 + 3];
+    let box = { x: 0, y: 0, w, h };
+    if (image.src.endsWith(".png")) {
+      // Match the precropped WebP geometry when using an original PNG.
+      let left = w, top = h, right = -1, bottom = -1;
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          if (alpha[y * w + x] <= 64) continue;
+          left = Math.min(left, x);
+          right = Math.max(right, x);
+          top = Math.min(top, y);
+          bottom = Math.max(bottom, y);
+        }
+      }
+      const x = Math.max(0, left - 2);
+      const y = Math.max(0, top - 2);
+      box = { x, y, w: Math.min(w, right + 3) - x, h: Math.min(h, bottom + 3) - y };
+    }
+    assets.set(id, { image, box, alpha, sourceWidth: w });
   }
 
   function dimensions(item, width) {
@@ -114,41 +119,52 @@
     return b.canvas;
   }
 
-  function loadPortrait(id) {
-    return loadOnce(portraitLayers, id, async () => {
-      const portrait = portraits[id];
-      const { w: width, h: height } = portrait;
-      const [original, fill] = await Promise.all([
-        loadImage(originalUrl(id)),
-        loadImage(`assets/web/portraits/${id}-fill.webp`),
-      ]);
-      const face = new Path2D(maskPaths[id].face);
-      const base = createCanvas(width, height);
-      base.drawImage(original, 0, 0, width, height);
-      if (portrait.cleanPlate) {
-        base.drawImage(backdropPatch(id, portrait, face, fill), 0, 0);
+  async function loadPortrait(id) {
+    const portrait = portraits[id];
+    const { w: width, h: height } = portrait;
+    const [original, fill] = await Promise.all([
+      loadWithFallback(originalUrl(id), `assets/portraits/${portrait.original || id + "-original.png"}`),
+      loadWithFallback(
+        `assets/web/portraits/${id}-fill.webp`,
+        `assets/portraits/${portrait.cleanPlate || (id === "euro" ? "euro-background.png" : id + "-face-fill.png")}`,
+      ),
+    ]);
+    const face = new Path2D(maskPaths[id].face);
+    const base = createCanvas(width, height);
+    base.drawImage(original, 0, 0, width, height);
+    if (portrait.cleanPlate) {
+      base.drawImage(backdropPatch(id, portrait, face, fill), 0, 0);
+    } else {
+      base.save();
+      base.clip(face);
+      if (id === "euro") base.filter = "saturate(0.25) brightness(0.8)";
+      if (portrait.fillSample) {
+        const [x, y, w, h] = portrait.fillSample;
+        const { naturalWidth, naturalHeight } = fill;
+        base.drawImage(fill, x * naturalWidth, y * naturalHeight,
+          w * naturalWidth, h * naturalHeight, ...portrait.faceBounds);
       } else {
-        base.save();
-        base.clip(face);
-        if (id === "euro") base.filter = "saturate(0.25) brightness(0.8)";
-        if (portrait.fillSample) {
-          const [x, y, w, h] = portrait.fillSample;
-          const { naturalWidth, naturalHeight } = fill;
-          base.drawImage(fill, x * naturalWidth, y * naturalHeight,
-            w * naturalWidth, h * naturalHeight, ...portrait.faceBounds);
-        } else {
-          base.drawImage(fill, 0, 0, width, height);
-        }
-        base.restore();
+        base.drawImage(fill, 0, 0, width, height);
       }
+      base.restore();
+    }
 
-      // Cache the original hair and headwear above the food. Clothing stays below.
-      const foreground = createCanvas(width, height);
-      const { foreground: hair, hat } = maskPaths[id];
-      foreground.clip(new Path2D(hair || hat));
-      foreground.drawImage(original, 0, 0, width, height);
-      return { base: base.canvas, foreground: foreground.canvas };
-    });
+    // Cache the original hair and headwear above the food. Clothing stays below.
+    const foreground = createCanvas(width, height);
+    const { foreground: hair, hat } = maskPaths[id];
+    foreground.clip(new Path2D(hair || hat));
+    foreground.drawImage(original, 0, 0, width, height);
+    portraitLayers.set(id, { original, base: base.canvas, foreground: foreground.canvas });
+  }
+
+  async function prepareAssets() {
+    const results = await Promise.allSettled([
+      ...Object.keys(portraits).filter(id => !portraits[id].hidden).map(loadPortrait),
+      ...foods.map(({ id }) => loadFood(id)),
+    ]);
+    for (const result of results) {
+      if (result.status === "rejected") console.error(result.reason);
+    }
   }
 
   function drawScene(context, id, items) {
@@ -162,6 +178,11 @@
   }
 
   window.FOODFACE_RENDERER = {
-    assets, dimensions, drawScene, foodThumbnailUrl, loadFood, loadPortrait, originalUrl,
+    assets,
+    dimensions,
+    drawScene,
+    foodThumbnailUrl,
+    getOriginal: (id) => portraitLayers.get(id)?.original,
+    ready: prepareAssets(),
   };
 })();
