@@ -1,6 +1,9 @@
 "use strict";
 (() => {
   const $ = (id) => document.getElementById(id);
+  const sizeControl = $("size");
+  const minFoodSize = Number(sizeControl.min) / 100;
+  const maxFoodSize = Number(sizeControl.max) / 100;
   const canvas = $("collage"),
     ctx = canvas.getContext("2d");
   const { foods, portraits } = window.FOODFACE_CATALOG;
@@ -341,8 +344,8 @@
       );
       item.size = clamp(
         (gesture.before.size * distance) / Math.max(1, gesture.distance),
-        0.03,
-        0.9,
+        minFoodSize,
+        maxFoodSize,
       );
     } else {
       const angle = Math.atan2(
