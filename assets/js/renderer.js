@@ -1,50 +1,60 @@
 "use strict";
 // Canvas renderer for the bundled portraits and food cutouts.
 (() => {
-  const { foods, portraits } = window.FOODFACE_CATALOG;
-  const paths = Object.fromEntries(
-    Object.entries(window.FOODFACE_PATHS).map(([id, p]) => [
-      id,
-      { face: new Path2D(p.face), foreground: new Path2D(p.foreground || p.hat) },
-    ]),
-  );
+  const { portraits } = window.FOODFACE_CATALOG;
+  const maskPaths = window.FOODFACE_PATHS;
   const assets = new Map();
-  const backdropPatches = new Map();
+  const portraitLayers = new Map();
+  const pending = new Map();
+
+  const originalUrl = (id) => `assets/web/portraits/${id}-original.webp`;
+  const foodThumbnailUrl = (id) => `assets/web/food-thumbnails/${id}.webp`;
+
   function loadImage(url) {
     return new Promise((resolve, reject) => {
-      const im = new Image();
-      im.onload = () => resolve(im);
-      im.onerror = () => reject(new Error(`Could not load ${url}`));
-      im.src = url;
+      const image = new Image();
+      image.onload = () => resolve(image);
+      image.onerror = () => reject(new Error(`Could not load ${url}`));
+      image.src = url;
     });
   }
-  function analyzeImage(image) {
-    const c = document.createElement("canvas");
-    c.width = image.naturalWidth;
-    c.height = image.naturalHeight;
-    const g = c.getContext("2d", { willReadFrequently: true });
-    g.drawImage(image, 0, 0);
-    const pixels = g.getImageData(0, 0, c.width, c.height).data;
-    let minX = c.width,
-      minY = c.height,
-      maxX = 0,
-      maxY = 0;
-    for (let y = 0; y < c.height; y++)
-      for (let x = 0; x < c.width; x++)
-        if (pixels[(y * c.width + x) * 4 + 3] > 64) {
-          minX = Math.min(minX, x);
-          maxX = Math.max(maxX, x);
-          minY = Math.min(minY, y);
-          maxY = Math.max(maxY, y);
-        }
-    const box = {
-      x: Math.max(0, minX - 2),
-      y: Math.max(0, minY - 2),
-      w: Math.min(c.width, maxX + 3) - Math.max(0, minX - 2),
-      h: Math.min(c.height, maxY + 3) - Math.max(0, minY - 2),
-    };
-    return { image, box, pixels, sourceWidth: c.width };
+
+  function loadOnce(cache, id, prepare) {
+    if (cache.has(id)) return Promise.resolve(cache.get(id));
+    if (!pending.has(id)) {
+      const task = prepare()
+        .then((value) => {
+          cache.set(id, value);
+          return value;
+        })
+        .finally(() => pending.delete(id));
+      pending.set(id, task);
+    }
+    return pending.get(id);
   }
+
+  function createCanvas(width, height, options) {
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    return canvas.getContext("2d", options);
+  }
+
+  function loadFood(id) {
+    return loadOnce(assets, id, async () => {
+      const image = await loadImage(`assets/web/foods/${id}.webp`);
+      const w = image.naturalWidth;
+      const h = image.naturalHeight;
+      // The web asset is already cropped. Keep only its alpha channel for hit tests.
+      const context = createCanvas(w, h, { willReadFrequently: true });
+      context.drawImage(image, 0, 0);
+      const rgba = context.getImageData(0, 0, w, h).data;
+      const alpha = new Uint8Array(w * h);
+      for (let i = 0; i < alpha.length; i++) alpha[i] = rgba[i * 4 + 3];
+      return { image, box: { x: 0, y: 0, w, h }, alpha };
+    });
+  }
+
   function dimensions(item, width) {
     const { box } = assets.get(item.id);
     const longest = item.size * width;
@@ -75,102 +85,83 @@
     );
     g.restore();
   }
-  function drawScene(g, active, items) {
-    const { w: width, h: height } = portraits[active];
-    g.clearRect(0, 0, width, height);
-    // Original pixels preserve all backdrop, clothing, color and registration.
-    const original = assets.get(active + "-original");
-    g.drawImage(original, 0, 0, width, height);
-    // Blend the ear-removal patch into surrounding backdrop; preserve the body.
-    if (portraits[active].cleanPlate) {
-      g.drawImage(backdropPatches.get(active), 0, 0);
-    } else {
-    // Use generated inpainting only inside the removed face, never on garments.
-    g.save();
-    g.clip(paths[active].face);
-    if (active === "euro") g.filter = "saturate(0.25) brightness(0.8)";
-    const fill = assets.get(active === "euro" ? "euro-background" : active + "-face-fill");
-    const portrait = portraits[active];
-    if (portrait.fillSample) {
-      // Sample only empty generated backdrop. Generated hair or clothing must
-      // never leak into the original-pixel composite through the face opening.
-      const [x, y, w, h] = portrait.fillSample;
-      g.drawImage(fill, x * fill.naturalWidth, y * fill.naturalHeight,
-        w * fill.naturalWidth, h * fill.naturalHeight, ...portrait.faceBounds);
-    } else {
-      g.drawImage(fill, 0, 0, width, height);
-    }
-    g.restore();
-    }
-    for (const item of items) imageToCanvas(g, item, width, height);
-    // Original hair and headwear are in front; food may cover the body and collar.
-    g.save();
-    g.clip(paths[active].foreground);
-    g.drawImage(original, 0, 0, width, height);
-    g.restore();
+  function backdropPatch(id, portrait, face, plate) {
+    const { w, h } = portrait;
+    const b = createCanvas(w, h);
+    const m = createCanvas(w, h);
+    // A broad feathered region removes the old ear-shaped boundary itself.
+    m.filter = "blur(14px)";
+    m.fill(new Path2D(maskPaths[id].backdrop));
+    m.filter = "none";
+    m.fill(face);
+    m.globalCompositeOperation = "destination-in";
+    m.fill(new Path2D(maskPaths[id].bodyBoundary));
+    b.drawImage(plate, 0, 0, w, h);
+    // Extend clean backdrop through the neck opening; never sample the
+    // generated collar, whose boundary may differ from the original collar.
+    const e = createCanvas(w, h);
+    e.drawImage(plate, 0, plate.naturalHeight * 0.38,
+      plate.naturalWidth, plate.naturalHeight * 0.16,
+      0, 440, w, 270);
+    e.globalCompositeOperation = "destination-in";
+    const fade = e.createLinearGradient(0, 440, 0, 480);
+    fade.addColorStop(0, "transparent"); fade.addColorStop(1, "black");
+    e.fillStyle = fade;
+    e.fillRect(0, 440, w, 270);
+    b.drawImage(e.canvas, 0, 0);
+    b.globalCompositeOperation = "destination-in";
+    b.drawImage(m.canvas, 0, 0);
+    return b.canvas;
   }
-  async function loadAssets() {
-    await Promise.all([
-      ...foods.map(async (f) => {
-        const im = await loadImage(`assets/foods/${f.id}.png`);
-        try {
-          assets.set(f.id, analyzeImage(im));
-        } catch {
-          assets.set(f.id, {
-            image: im,
-            box: { x: 0, y: 0, w: im.naturalWidth, h: im.naturalHeight },
-            pixels: null,
-            sourceWidth: im.naturalWidth,
-          });
+
+  function loadPortrait(id) {
+    return loadOnce(portraitLayers, id, async () => {
+      const portrait = portraits[id];
+      const { w: width, h: height } = portrait;
+      const [original, fill] = await Promise.all([
+        loadImage(originalUrl(id)),
+        loadImage(`assets/web/portraits/${id}-fill.webp`),
+      ]);
+      const face = new Path2D(maskPaths[id].face);
+      const base = createCanvas(width, height);
+      base.drawImage(original, 0, 0, width, height);
+      if (portrait.cleanPlate) {
+        base.drawImage(backdropPatch(id, portrait, face, fill), 0, 0);
+      } else {
+        base.save();
+        base.clip(face);
+        if (id === "euro") base.filter = "saturate(0.25) brightness(0.8)";
+        if (portrait.fillSample) {
+          const [x, y, w, h] = portrait.fillSample;
+          const { naturalWidth, naturalHeight } = fill;
+          base.drawImage(fill, x * naturalWidth, y * naturalHeight,
+            w * naturalWidth, h * naturalHeight, ...portrait.faceBounds);
+        } else {
+          base.drawImage(fill, 0, 0, width, height);
         }
-      }),
-      ...Object.keys(portraits).map(async (id) =>
-        assets.set(
-          id + "-original",
-          await loadImage(`assets/portraits/${portraits[id].original || id + "-original.png"}`),
-        ),
-      ),
-      ...Object.keys(portraits).map(async (id) => {
-        const key = id === "euro" ? "euro-background" : id + "-face-fill";
-        assets.set(key, await loadImage(`assets/portraits/${portraits[id].cleanPlate || key + ".png"}`));
-      }),
-    ]);
-    for (const [id, portrait] of Object.entries(portraits)) {
-      if (!portrait.cleanPlate) continue;
-      const patch = document.createElement("canvas");
-      patch.width = portrait.w; patch.height = portrait.h;
-      const mask = document.createElement("canvas");
-      mask.width = portrait.w; mask.height = portrait.h;
-      const m = mask.getContext("2d");
-      // A broad feathered region removes the old ear-shaped boundary itself.
-      m.filter = "blur(14px)";
-      m.fill(new Path2D(window.FOODFACE_PATHS[id].backdrop));
-      m.filter = "none";
-      m.fill(paths[id].face);
-      m.globalCompositeOperation = "destination-in";
-      m.fill(new Path2D(window.FOODFACE_PATHS[id].bodyBoundary));
-      const b = patch.getContext("2d");
-      const plate = assets.get(id + "-face-fill");
-      b.drawImage(plate, 0, 0, portrait.w, portrait.h);
-      // Extend clean backdrop through the neck opening; never sample the
-      // generated collar, whose boundary may differ from the original collar.
-      const extension = document.createElement("canvas");
-      extension.width = portrait.w; extension.height = portrait.h;
-      const e = extension.getContext("2d");
-      e.drawImage(plate, 0, plate.naturalHeight * 0.38,
-        plate.naturalWidth, plate.naturalHeight * 0.16,
-        0, 440, portrait.w, 270);
-      e.globalCompositeOperation = "destination-in";
-      const fade = e.createLinearGradient(0, 440, 0, 480);
-      fade.addColorStop(0, "transparent"); fade.addColorStop(1, "black");
-      e.fillStyle = fade; e.fillRect(0, 440, portrait.w, 270);
-      b.drawImage(extension, 0, 0);
-      b.globalCompositeOperation = "destination-in";
-      b.drawImage(mask, 0, 0);
-      backdropPatches.set(id, patch);
-    }
+        base.restore();
+      }
+
+      // Cache the original hair and headwear above the food. Clothing stays below.
+      const foreground = createCanvas(width, height);
+      const { foreground: hair, hat } = maskPaths[id];
+      foreground.clip(new Path2D(hair || hat));
+      foreground.drawImage(original, 0, 0, width, height);
+      return { base: base.canvas, foreground: foreground.canvas };
+    });
   }
+
+  function drawScene(context, id, items) {
+    const { w: width, h: height } = portraits[id];
+    const layers = portraitLayers.get(id);
+    if (!layers) return;
+    context.clearRect(0, 0, width, height);
+    context.drawImage(layers.base, 0, 0);
+    for (const item of items) imageToCanvas(context, item, width, height);
+    context.drawImage(layers.foreground, 0, 0);
+  }
+
   window.FOODFACE_RENDERER = {
-    assets, dimensions, drawScene, ready: loadAssets(),
+    assets, dimensions, drawScene, foodThumbnailUrl, loadFood, loadPortrait, originalUrl,
   };
 })();

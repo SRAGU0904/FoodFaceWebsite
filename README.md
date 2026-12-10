@@ -34,8 +34,9 @@ This folder is independent of the research repository and has no Git history or 
 - `index.html`: playground page.
 - `assets/css/styles.css`: desktop and mobile layout.
 - `assets/js/`: editor, translations, catalog, clipping paths, and renderer.
-- `assets/foods/`: the 16 food cutouts used by the page.
+- `assets/foods/`: the 16 original food cutouts.
 - `assets/portraits/`: five originals and their face-fill sources.
+- `assets/web/`: WebP copies for the game. The page loads thumbnails and the active portrait first, then loads each food and portrait as needed.
 
 The portraits are Zhu Yuanzhang and Rudolf II. The Rudolf II portrait is by Hans von Aachen, circa 1606–1608, in the Kunsthistorisches Museum, Vienna ([artwork reference](https://www.wga.hu/html_m/a/aachen/rudolf2.html)).
 

@@ -21,6 +21,8 @@
   let active = Object.keys(portraits).find((id) => !portraits[id].hidden),
     selected = null,
     ready = false,
+    portraitRequest = 0,
+    nextFrame,
     gesture = null,
     libraryDrag = null,
     toastTimer;
@@ -136,6 +138,21 @@
   }
 
   // Selection and portrait controls
+  function updateTransformValues(i) {
+    if (!i) return;
+    $("size").value = i.size * 100;
+    $("sizeValue").textContent = `${Math.round(i.size * 100)}%`;
+    $("rotation").value = Math.round(i.angle);
+    $("rotationValue").textContent = `${Math.round(i.angle)}°`;
+  }
+  function scheduleDraw() {
+    if (nextFrame !== undefined) return;
+    nextFrame = requestAnimationFrame(() => {
+      nextFrame = undefined;
+      draw();
+      updateTransformValues(selectedItem());
+    });
+  }
   function updateControls() {
     const i = selectedItem();
     $("transformControls").disabled = !i || !editable();
@@ -144,12 +161,7 @@
     $("flipHorizontalHandle").setAttribute("aria-pressed", String(!!i?.flipX));
     $("flipVertical").setAttribute("aria-pressed", String(!!i?.flipY));
     $("flipVerticalHandle").setAttribute("aria-pressed", String(!!i?.flipY));
-    if (i) {
-      $("size").value = i.size * 100;
-      $("sizeValue").textContent = `${Math.round(i.size * 100)}%`;
-      $("rotation").value = Math.round(i.angle);
-      $("rotationValue").textContent = `${Math.round(i.angle)}°`;
-    }
+    updateTransformValues(i);
     $("undo").disabled = !editable() || !state().undo.length;
     $("redo").disabled = !editable() || !state().redo.length;
     $("clear").disabled = !editable() || !state().items.length;
@@ -181,8 +193,17 @@
       list.append(b);
     });
   }
-  function addFood(id, point) {
+  async function addFood(id, point) {
     if (!editable()) return;
+    const request = portraitRequest;
+    try {
+      await renderer.loadFood(id);
+    } catch (error) {
+      if (portraitRequest === request) toast(t("loadError"));
+      console.error(error);
+      return;
+    }
+    if (portraitRequest !== request) return;
     const f = foodById[id];
     checkpoint();
     const [x, y] = point || portraits[active].center;
@@ -200,8 +221,16 @@
     selected = item.uid;
     commit();
   }
-  function selectPortrait(id) {
+  async function selectPortrait(id) {
     if (!portraits[id] || portraits[id].hidden) return;
+    const request = ++portraitRequest;
+    ready = false;
+    const loading = $("loading");
+    loading.dataset.i18n = "loading";
+    loading.textContent = t("loading");
+    loading.hidden = false;
+    if (libraryDrag)
+      endLibraryDrag({ pointerId: libraryDrag.pointer, type: "pointercancel" });
     active = id;
     selected = null;
     gesture = null;
@@ -209,7 +238,7 @@
     canvas.width = p.w;
     canvas.height = p.h;
     document.documentElement.style.setProperty("--ratio", `${p.w}/${p.h}`);
-    $("original").src = `assets/portraits/${p.original || id + "-original.png"}`;
+    $("original").src = renderer.originalUrl(id);
     $("original").alt = t("originalAlt", { name: portraitName(active) });
     $("portraitName").textContent =
       portraitName(active) + (p.artist ? ` · ${t("artist." + active)}` : "");
@@ -218,6 +247,18 @@
       b.setAttribute("aria-pressed", String(b.dataset.portrait === id));
     });
     commit();
+    try {
+      await renderer.loadPortrait(id);
+      if (portraitRequest !== request) return;
+      ready = true;
+      loading.hidden = true;
+      commit();
+    } catch (error) {
+      if (portraitRequest !== request) return;
+      loading.dataset.i18n = "loadError";
+      loading.textContent = t("loadError");
+      console.error(error);
+    }
   }
 
   // Canvas gestures
@@ -260,7 +301,7 @@
         a.box.y + a.box.h - 1,
         Math.floor(a.box.y + ((item.flipY ? -q.y : q.y) / h + 0.5) * a.box.h),
       );
-    return !a.pixels || a.pixels[(sy * a.sourceWidth + sx) * 4 + 3] > 35;
+    return a.alpha[sy * a.box.w + sx] > 35;
   }
   canvas.addEventListener("pointerdown", (e) => {
     if (!editable() || e.button !== 0) return;
@@ -357,8 +398,7 @@
       );
       if (e.shiftKey) item.angle = Math.round(item.angle / 15) * 15;
     }
-    draw();
-    updateControls();
+    scheduleDraw();
   });
   function endGesture(e) {
     if (!gesture || e.pointerId !== gesture.pointer) return;
@@ -388,7 +428,7 @@
       b.setAttribute("aria-label", t("addFood", { name: foodName(f.id) }));
       b.disabled = true;
       const im = document.createElement("img");
-      im.src = `assets/foods/${f.id}.png`;
+      im.src = renderer.foodThumbnailUrl(f.id);
       im.alt = "";
       im.draggable = false;
       const label = document.createElement("span");
@@ -431,7 +471,7 @@
         libraryDrag.dragging = true;
         const ghost = $("dragGhost");
         const im = document.createElement("img");
-        im.src = `assets/foods/${libraryDrag.id}.png`;
+        im.src = renderer.foodThumbnailUrl(libraryDrag.id);
         im.alt = "";
         ghost.replaceChildren(im);
         ghost.hidden = false;
@@ -533,8 +573,7 @@
       }
       if (id === "size") i.size = Number($(id).value) / 100;
       else i.angle = Number($(id).value);
-      draw();
-      updateControls();
+      scheduleDraw();
     });
     $(id).addEventListener("change", () => {
       editing = false;
@@ -651,25 +690,9 @@
   mobileLayout.addEventListener("change", updateLibraryLayout);
   updateLibraryLayout();
   new ResizeObserver(() => {
-    if (ready) draw();
+    if (ready) scheduleDraw();
   }).observe($("canvasFrame"));
-  async function init() {
-    i18n.apply("en");
-    buildLibrary();
-    selectPortrait(active);
-    try {
-      await renderer.ready;
-      ready = true;
-      $("loading").hidden = true;
-      document
-        .querySelectorAll(".food-card")
-        .forEach((b) => (b.disabled = false));
-      commit();
-    } catch (error) {
-      $("loading").textContent = t("loadError");
-      toast(t("loadError"));
-      console.error(error);
-    }
-  }
-  init();
+  i18n.apply("en");
+  buildLibrary();
+  selectPortrait(active);
 })();
